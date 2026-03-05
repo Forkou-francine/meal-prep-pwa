@@ -1,0 +1,139 @@
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  overscroll-behavior: none;
+  -webkit-overflow-scrolling: touch;
+  background: #fefbf6;
+}
+
+body {
+  font-family: 'Quicksand', -apple-system, BlinkMacSystemFont, sans-serif;
+  color: #3d3040;
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+}
+
+.font-display {
+  font-family: 'Playfair Display', Georgia, serif;
+}
+
+.font-body {
+  font-family: 'Quicksand', sans-serif;
+}
+
+/* Animations */
+@keyframes fadeSlideIn {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes shimmer {
+  0% { background-position: -200% center; }
+  100% { background-position: 200% center; }
+}
+
+@keyframes scaleIn {
+  from { opacity: 0; transform: scale(0.9); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes checkPop {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.25); }
+  100% { transform: scale(1); }
+}
+
+.fade-slide-in {
+  animation: fadeSlideIn 0.4s cubic-bezier(.4,0,.2,1) forwards;
+}
+
+.scale-in {
+  animation: scaleIn 0.3s cubic-bezier(.4,0,.2,1) forwards;
+}
+
+.progress-shimmer {
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.4), transparent);
+  background-size: 200% 100%;
+  animation: shimmer 2s infinite;
+}
+
+.check-pop {
+  animation: checkPop 0.3s cubic-bezier(.4,0,.2,1);
+}
+
+/* Transitions */
+.meal-card {
+  transition: all 0.3s cubic-bezier(.4,0,.2,1);
+}
+
+.meal-card:active {
+  transform: scale(0.98);
+}
+
+.day-pill {
+  transition: all 0.25s ease;
+}
+
+.day-pill:active {
+  transform: scale(0.95);
+}
+
+.tab-btn {
+  transition: all 0.25s ease;
+}
+
+.tab-btn:active {
+  transform: scale(0.96);
+}
+
+/* Scrollbar */
+::-webkit-scrollbar {
+  width: 4px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #e8a0bf;
+  border-radius: 2px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* Prevent bounce on iOS */
+#root {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+/* Selection */
+::selection {
+  background: #e8a0bf44;
+}
+
+/* Inputs */
+button {
+  cursor: pointer;
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* Splash screen override for iOS standalone */
+@media (display-mode: standalone) {
+  body {
+    padding-top: env(safe-area-inset-top);
+  }
+}
