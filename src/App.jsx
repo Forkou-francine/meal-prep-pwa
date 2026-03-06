@@ -770,7 +770,7 @@ function DayNotes({ value, onChange, dayColor }) {
   );
 }
 
-function MealCard({ meal, label, dayColor, isChecked, onToggle, onShowRecipe, onSwap, isSwapped, index }) {
+function MealCard({ meal, label, dayColor, isChecked, onToggle, onShowRecipe, onSwap, onEdit, isSwapped, isCustom, index }) {
   return (
     <div className="meal-card fade-slide-in"
       style={{
@@ -830,7 +830,7 @@ function MealCard({ meal, label, dayColor, isChecked, onToggle, onShowRecipe, on
               🔀 {meal.alt}
             </div>
           )}
-          <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 8 }}>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 8, flexWrap: "wrap" }}>
             <button onClick={onSwap} className="font-body" style={{
               background: `${dayColor}12`, border: `1px solid ${dayColor}30`,
               borderRadius: 10, padding: "5px 10px", cursor: "pointer",
@@ -838,6 +838,14 @@ function MealCard({ meal, label, dayColor, isChecked, onToggle, onShowRecipe, on
               transition: "all 0.2s ease", flexShrink: 0
             }}>
               🔄{isSwapped ? " *" : ""}
+            </button>
+            <button onClick={onEdit} className="font-body" style={{
+              background: `${dayColor}12`, border: `1px solid ${dayColor}30`,
+              borderRadius: 10, padding: "5px 10px", cursor: "pointer",
+              fontSize: 11, fontWeight: 600, color: dayColor,
+              transition: "all 0.2s ease", flexShrink: 0
+            }}>
+              ✏️ Modifier
             </button>
             <button onClick={onShowRecipe} className="font-body" style={{
               background: `${dayColor}12`, border: `1px solid ${dayColor}30`,
@@ -847,11 +855,170 @@ function MealCard({ meal, label, dayColor, isChecked, onToggle, onShowRecipe, on
             }}>
               📖 Recette
             </button>
+            {isCustom && (
+              <span className="font-body" style={{
+                fontSize: 10, fontWeight: 700, color: "#8B6FA0",
+                background: "rgba(139,111,160,0.1)", padding: "3px 8px", borderRadius: 6
+              }}>Modifié</span>
+            )}
           </div>
         </div>
         <CheckButton checked={isChecked} onToggle={onToggle} color={dayColor} />
       </div>
     </div>
+  );
+}
+
+// ═══════════════════════════════════════
+// MEAL EDIT MODAL
+// ═══════════════════════════════════════
+function MealEditModal({ meal, day, mealKey, onSave, onReset, onClose, isCustom }) {
+  const [form, setForm] = useState(() => ({
+    nom: meal.nom || "", desc: meal.desc || "",
+    kcal: meal.kcal || 0, prot: meal.prot || 0, carbs: meal.carbs || 0,
+    fat: meal.fat || 0, fiber: meal.fiber || 0,
+    prep: meal.prep || "", temps: meal.temps || "", alt: meal.alt || "",
+    ingredients: meal.ingredients ? [...meal.ingredients] : [""],
+    recette: meal.recette ? [...meal.recette] : [""],
+  }));
+
+  const set = (k, v) => setForm(f => ({ ...f, [k]: v }));
+  const setNum = (k, v) => set(k, Math.max(0, parseInt(v) || 0));
+  const setListItem = (list, idx, val) => setForm(f => {
+    const arr = [...f[list]]; arr[idx] = val; return { ...f, [list]: arr };
+  });
+  const addListItem = (list) => setForm(f => ({ ...f, [list]: [...f[list], ""] }));
+  const removeListItem = (list, idx) => setForm(f => {
+    const arr = f[list].filter((_, i) => i !== idx);
+    return { ...f, [list]: arr.length ? arr : [""] };
+  });
+
+  const inputStyle = {
+    width: "100%", padding: "10px 12px", borderRadius: 10,
+    border: "1px solid var(--border-default)", fontSize: 14, fontFamily: "'Quicksand', sans-serif",
+    background: "var(--bg-elevated)", color: "var(--text-primary)", outline: "none", boxSizing: "border-box",
+  };
+  const numStyle = { ...inputStyle, width: "100%", textAlign: "center" };
+  const labelStyle = { fontSize: 11, fontWeight: 700, color: "var(--text-secondary)", marginBottom: 4, display: "block" };
+
+  return (
+    <>
+      <div className="recipe-overlay" onClick={onClose}
+        style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.4)", zIndex: 1100 }} />
+      <div className="recipe-modal" style={{
+        position: "fixed", bottom: 0, left: 0, right: 0, zIndex: 1101,
+        background: "var(--bg-card)", borderRadius: "20px 20px 0 0",
+        maxHeight: "88vh", overflowY: "auto",
+        paddingBottom: "env(safe-area-inset-bottom)",
+      }}>
+        <div style={{ padding: "20px 20px 24px" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
+            <h2 className="font-display" style={{ fontSize: 20, margin: 0, color: "var(--text-primary)" }}>
+              {day} — {mealKey === "repas1" ? "Repas 1" : "Repas 2"}
+            </h2>
+            <button onClick={onClose} style={{ background: "none", border: "none", fontSize: 22, color: "var(--text-muted)", cursor: "pointer" }}>✕</button>
+          </div>
+
+          {/* Name & Description */}
+          <label style={labelStyle}>Nom du repas</label>
+          <input value={form.nom} onChange={e => set("nom", e.target.value)} style={{ ...inputStyle, marginBottom: 10 }} />
+          <label style={labelStyle}>Description</label>
+          <input value={form.desc} onChange={e => set("desc", e.target.value)} style={{ ...inputStyle, marginBottom: 14 }} />
+
+          {/* Macros grid */}
+          <label style={labelStyle}>Macros</label>
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8, marginBottom: 14 }}>
+            {[
+              { k: "kcal", l: "Kcal", c: "#B5436A" },
+              { k: "prot", l: "Prot (g)", c: MACRO_COLORS.prot },
+              { k: "carbs", l: "Gluc (g)", c: MACRO_COLORS.carbs },
+              { k: "fat", l: "Lip (g)", c: MACRO_COLORS.fat },
+              { k: "fiber", l: "Fibres (g)", c: MACRO_COLORS.fiber },
+            ].map(m => (
+              <div key={m.k}>
+                <div style={{ fontSize: 10, color: m.c, fontWeight: 600, marginBottom: 3, textAlign: "center" }}>{m.l}</div>
+                <input type="number" value={form[m.k]} onChange={e => setNum(m.k, e.target.value)}
+                  style={{ ...numStyle, borderColor: `${m.c}40` }} />
+              </div>
+            ))}
+          </div>
+
+          {/* Prep & Time */}
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginBottom: 14 }}>
+            <div>
+              <label style={labelStyle}>Conseil prep</label>
+              <input value={form.prep} onChange={e => set("prep", e.target.value)} style={inputStyle} />
+            </div>
+            <div>
+              <label style={labelStyle}>Temps</label>
+              <input value={form.temps} onChange={e => set("temps", e.target.value)} style={inputStyle} />
+            </div>
+          </div>
+
+          {/* Ingredients */}
+          <label style={labelStyle}>Ingrédients</label>
+          {form.ingredients.map((ing, i) => (
+            <div key={i} style={{ display: "flex", gap: 6, marginBottom: 6 }}>
+              <input value={ing} onChange={e => setListItem("ingredients", i, e.target.value)}
+                placeholder={`Ingrédient ${i + 1}`} style={{ ...inputStyle, flex: 1 }} />
+              <button onClick={() => removeListItem("ingredients", i)}
+                style={{ background: "none", border: "1px solid var(--border-light)", borderRadius: 8, color: "var(--text-muted)", cursor: "pointer", padding: "0 10px", fontSize: 16 }}>−</button>
+            </div>
+          ))}
+          <button onClick={() => addListItem("ingredients")} className="font-body"
+            style={{ background: "none", border: "1px dashed var(--border-default)", borderRadius: 8, padding: "8px", width: "100%",
+              color: "#8E8498", cursor: "pointer", fontSize: 12, marginBottom: 14 }}>
+            + Ajouter un ingrédient
+          </button>
+
+          {/* Recipe steps */}
+          <label style={labelStyle}>Étapes de la recette</label>
+          {form.recette.map((step, i) => (
+            <div key={i} style={{ display: "flex", gap: 6, marginBottom: 6 }}>
+              <span style={{ fontSize: 11, fontWeight: 700, color: "#B5436A", minWidth: 20, paddingTop: 11 }}>{i + 1}.</span>
+              <input value={step} onChange={e => setListItem("recette", i, e.target.value)}
+                placeholder={`Étape ${i + 1}`} style={{ ...inputStyle, flex: 1 }} />
+              <button onClick={() => removeListItem("recette", i)}
+                style={{ background: "none", border: "1px solid var(--border-light)", borderRadius: 8, color: "var(--text-muted)", cursor: "pointer", padding: "0 10px", fontSize: 16 }}>−</button>
+            </div>
+          ))}
+          <button onClick={() => addListItem("recette")} className="font-body"
+            style={{ background: "none", border: "1px dashed var(--border-default)", borderRadius: 8, padding: "8px", width: "100%",
+              color: "#8E8498", cursor: "pointer", fontSize: 12, marginBottom: 14 }}>
+            + Ajouter une étape
+          </button>
+
+          {/* Alternative */}
+          <label style={labelStyle}>Alternative</label>
+          <input value={form.alt} onChange={e => set("alt", e.target.value)} style={{ ...inputStyle, marginBottom: 20 }} />
+
+          {/* Action buttons */}
+          <div style={{ display: "flex", gap: 8 }}>
+            <button onClick={() => {
+              const cleaned = {
+                ...form,
+                ingredients: form.ingredients.filter(s => s.trim()),
+                recette: form.recette.filter(s => s.trim()),
+              };
+              onSave(cleaned);
+            }} className="font-body" style={{
+              flex: 1, padding: "14px", borderRadius: 12, border: "none",
+              background: "#B5436A", color: "white", fontSize: 15, fontWeight: 700, cursor: "pointer"
+            }}>
+              Sauvegarder
+            </button>
+            {isCustom && (
+              <button onClick={onReset} className="font-body" style={{
+                padding: "14px 18px", borderRadius: 12, border: "1px solid var(--border-default)",
+                background: "var(--bg-card)", color: "var(--text-muted)", fontSize: 13, fontWeight: 600, cursor: "pointer"
+              }}>
+                Défaut
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+    </>
   );
 }
 
@@ -932,28 +1099,52 @@ function InstallBanner({ onDismiss }) {
 }
 
 // ═══════════════════════════════════════
-// SHOPPING DATA
+// SHOPPING — auto-generated from meals
 // ═══════════════════════════════════════
-const SHOPPING = [
-  { cat: "Protéines", color: MACRO_COLORS.prot, bg: "#EEF5FA", items: [
-    "Blanc de poulet (500g)", "Cuisse poulet désossée (160g)", "Escalope dinde (140g)",
-    "Pavé de saumon (130g)", "Crevettes (150g)", "Bœuf haché 5% (130g)",
-    "Thon en conserve (120g)", "Œufs x12", "Fromage râpé (30g)", "Chèvre frais (40g)"]},
-  { cat: "Féculents & Céréales", color: MACRO_COLORS.carbs, bg: "#FDF5EE", items: [
-    "Quinoa (250g)", "Riz basmati (250g)", "Boulgour (200g)",
-    "Flocons d'avoine (200g)", "Pain complet", "Tortillas complètes x4",
-    "Lentilles corail (200g)", "Lentilles vertes (200g)"]},
-  { cat: "Fruits & Légumes", color: MACRO_COLORS.fiber, bg: "#EEF6F1", items: [
-    "Avocats x3", "Tomates cerises", "Épinards frais", "Brocoli",
-    "Courgettes x4", "Poivrons x3", "Aubergine x1", "Carottes",
-    "Champignons", "Oignons", "Patate douce", "Concombre",
-    "Roquette", "Bananes x2", "Mangue x1", "Fruits rouges (200g)", "Citrons x3"]},
-  { cat: "Épicerie & Autres", color: "#8B6FA0", bg: "#F5F0F8", items: [
-    "Lait de coco allégé", "Whey vanille (2 doses)", "Beurre de cacahuète",
-    "Huile d'olive", "Lait d'amande", "Sirop d'érable", "Edamame (80g)",
-    "Algue nori + sésame", "Sauce soja", "Épices variées",
-    "Herbes de Provence", "Fromage frais 0%", "Crème légère"]}
+const SHOPPING_CATEGORIES = [
+  { cat: "Protéines", color: MACRO_COLORS.prot, bg: "#EEF5FA",
+    keywords: ["poulet","saumon","œuf","oeuf","thon","dinde","bœuf","boeuf","porc","crevette","tofu","jambon","lardons","fromage","yaourt","lait","crème","whey","edamame"] },
+  { cat: "Féculents & Céréales", color: MACRO_COLORS.carbs, bg: "#FDF5EE",
+    keywords: ["riz","pâtes","quinoa","pain","patate","pomme de terre","avoine","flocon","tortilla","semoule","boulgour","lentille","pois chiche","nori","sésame"] },
+  { cat: "Fruits & Légumes", color: MACRO_COLORS.fiber, bg: "#EEF6F1",
+    keywords: ["tomate","oignon","ail","courgette","poivron","épinard","brocoli","carotte","concombre","salade","avocat","citron","banane","pomme","baies","myrtille","framboise","champignon","aubergine","haricot vert","petits pois","chou","roquette","mangue","fruits rouge","céleri","persil","coriandre"] },
+  { cat: "Épicerie & Autres", color: "#8B6FA0", bg: "#F5F0F8",
+    keywords: ["huile","vinaigre","sauce","miel","moutarde","sel","poivre","épice","cumin","paprika","curry","basilic","origan","herbes","noix","amande","graine","chocolat","cacao","sucre","beurre de cacahuète","sirop","levure","bouillon","laurier","thym","muscade","piment","curcuma","gingembre"] },
 ];
+
+function generateShopping(getMealFn) {
+  const allIngredients = [];
+  DAYS.forEach(day => {
+    ["repas1", "repas2"].forEach(key => {
+      const meal = getMealFn(day, key).meal;
+      if (meal.ingredients) {
+        meal.ingredients.forEach(ing => allIngredients.push(ing));
+      }
+    });
+  });
+  // Deduplicate by lowercase name
+  const seen = new Set();
+  const unique = [];
+  allIngredients.forEach(ing => {
+    const k = ing.toLowerCase().replace(/\s+/g, " ").trim();
+    if (!seen.has(k)) { seen.add(k); unique.push(ing); }
+  });
+  // Categorize
+  const buckets = SHOPPING_CATEGORIES.map(c => ({ ...c, items: [] }));
+  unique.forEach(ing => {
+    const low = ing.toLowerCase();
+    let placed = false;
+    for (let i = 0; i < SHOPPING_CATEGORIES.length; i++) {
+      if (SHOPPING_CATEGORIES[i].keywords.some(kw => low.includes(kw))) {
+        buckets[i].items.push(ing);
+        placed = true;
+        break;
+      }
+    }
+    if (!placed) buckets[buckets.length - 1].items.push(ing); // fallback to Épicerie
+  });
+  return buckets.filter(b => b.items.length > 0);
+}
 
 // ═══════════════════════════════════════
 // MAIN APP
@@ -983,6 +1174,7 @@ export default function App() {
   const [customMeals, setCustomMeals] = usePersistedState('mp-custom-meals', {});
   const [macroTargets, setMacroTargets] = usePersistedState('mp-macro-targets', DEFAULT_TARGETS);
   const [editingMeal, setEditingMeal] = useState(null); // { day, key }
+  const [showTargets, setShowTargets] = useState(false);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', darkMode ? 'dark' : 'light');
@@ -1041,14 +1233,18 @@ export default function App() {
     acc + (checked[`${d}-repas1`] ? 1 : 0) + (checked[`${d}-repas2`] ? 1 : 0), 0);
   const weekProgress = Math.round((totalChecked / 14) * 100);
 
-  // Resolve meal swaps
+  // Resolve meal: custom → swap → default
   const getMeal = (day, key) => {
+    const customKey = `${day}_${key}`;
+    if (customMeals[customKey]) return { meal: customMeals[customKey], color: MEALS[day].color, swapped: false, custom: true };
     const swapKey = `${day}-${key}`;
     if (mealSwaps[swapKey]) {
       const [sDay, sKey] = mealSwaps[swapKey].split("-");
-      return { meal: MEALS[sDay][sKey], color: MEALS[sDay].color, swapped: true };
+      const swapCustomKey = `${sDay}_${sKey}`;
+      if (customMeals[swapCustomKey]) return { meal: customMeals[swapCustomKey], color: MEALS[sDay].color, swapped: true, custom: true };
+      return { meal: MEALS[sDay][sKey], color: MEALS[sDay].color, swapped: true, custom: false };
     }
-    return { meal: MEALS[day][key], color: MEALS[day].color, swapped: false };
+    return { meal: MEALS[day][key], color: MEALS[day].color, swapped: false, custom: false };
   };
 
   const handleSwap = (targetDay, targetKey) => {
@@ -1077,16 +1273,19 @@ export default function App() {
   const dayFat = dayR1.fat + dayR2.fat;
   const dayFiber = dayR1.fiber + dayR2.fiber;
 
-  const avg = (fn) => Math.round(DAYS.reduce((a, d) => a + fn(MEALS[d]), 0) / 7);
-  const avgKcal = avg(d => d.repas1.kcal + d.repas2.kcal);
-  const avgProt = avg(d => d.repas1.prot + d.repas2.prot);
-  const avgCarbs = avg(d => d.repas1.carbs + d.repas2.carbs);
-  const avgFat = avg(d => d.repas1.fat + d.repas2.fat);
-  const avgFiber = avg(d => d.repas1.fiber + d.repas2.fiber);
+  const avgMacro = (macro) => Math.round(DAYS.reduce((a, d) =>
+    a + getMeal(d, "repas1").meal[macro] + getMeal(d, "repas2").meal[macro], 0) / 7);
+  const avgKcal = avgMacro("kcal");
+  const avgProt = avgMacro("prot");
+  const avgCarbs = avgMacro("carbs");
+  const avgFat = avgMacro("fat");
+  const avgFiber = avgMacro("fiber");
 
   const dayComplete = !!(checked[`${selectedDay}-repas1`] && checked[`${selectedDay}-repas2`]);
 
-  const totalShoppingItems = SHOPPING.reduce((a, s) => a + s.items.length, 0);
+  const shoppingList = useMemo(() => generateShopping(getMeal), [customMeals, mealSwaps]);
+
+  const totalShoppingItems = shoppingList.reduce((a, s) => a + s.items.length, 0);
   const checkedShoppingItems = Object.values(shopping).filter(Boolean).length;
   const streak = getStreak(checked);
 
@@ -1112,7 +1311,7 @@ export default function App() {
                 {getGreeting()} ☀
               </h1>
               <p className="font-body" style={{ color: t.muted, fontSize: 11, margin: "2px 0 0", fontWeight: 500 }}>
-                1 200 – 1 500 kcal · 2 repas/jour
+                Objectif : {macroTargets.kcal} kcal · 2 repas/jour
               </p>
             </div>
             <button onClick={() => setDarkMode(!darkMode)} style={{
@@ -1251,7 +1450,9 @@ export default function App() {
                   onToggle={() => toggleMeal(selectedDay, key)}
                   onShowRecipe={() => setOpenRecipe({ meal: resolved.meal, color: dayData.color })}
                   onSwap={() => setSwapMode({ day: selectedDay, key })}
+                  onEdit={() => setEditingMeal({ day: selectedDay, key })}
                   isSwapped={resolved.swapped}
+                  isCustom={resolved.custom}
                   index={i}
                 />
               );
@@ -1279,13 +1480,13 @@ export default function App() {
                 Moyenne Journalière
               </h3>
               <p className="font-body" style={{ fontSize: 12, color: "#8E8498", margin: "0 0 16px" }}>
-                Objectif : 1 200 – 1 500 kcal
+                Objectif : {macroTargets.kcal} kcal
               </p>
               <div style={{ display: "flex", justifyContent: "space-around", alignItems: "flex-start" }}>
-                <CircleProgress value={avgKcal} max={1500} size={88} strokeWidth={7} color="#B5436A" label="Kcal" unit="kcal" />
-                <CircleProgress value={avgProt} max={130} size={70} strokeWidth={6} color={MACRO_COLORS.prot} label="Prot" />
-                <CircleProgress value={avgCarbs} max={160} size={70} strokeWidth={6} color={MACRO_COLORS.carbs} label="Gluc" />
-                <CircleProgress value={avgFat} max={50} size={70} strokeWidth={6} color={MACRO_COLORS.fat} label="Lip" />
+                <CircleProgress value={avgKcal} max={macroTargets.kcal} size={88} strokeWidth={7} color="#B5436A" label="Kcal" unit="kcal" />
+                <CircleProgress value={avgProt} max={macroTargets.prot} size={70} strokeWidth={6} color={MACRO_COLORS.prot} label="Prot" />
+                <CircleProgress value={avgCarbs} max={macroTargets.carbs} size={70} strokeWidth={6} color={MACRO_COLORS.carbs} label="Gluc" />
+                <CircleProgress value={avgFat} max={macroTargets.fat} size={70} strokeWidth={6} color={MACRO_COLORS.fat} label="Lip" />
               </div>
             </div>
 
@@ -1300,11 +1501,13 @@ export default function App() {
               </h3>
               {DAYS.map((day, i) => {
                 const d = MEALS[day];
-                const tk = d.repas1.kcal + d.repas2.kcal;
-                const tp = d.repas1.prot + d.repas2.prot;
-                const tg = d.repas1.carbs + d.repas2.carbs;
-                const tl = d.repas1.fat + d.repas2.fat;
-                const tf = d.repas1.fiber + d.repas2.fiber;
+                const r1 = getMeal(day, "repas1").meal;
+                const r2 = getMeal(day, "repas2").meal;
+                const tk = r1.kcal + r2.kcal;
+                const tp = r1.prot + r2.prot;
+                const tg = r1.carbs + r2.carbs;
+                const tl = r1.fat + r2.fat;
+                const tf = r1.fiber + r2.fiber;
                 const dayDone = (checked[`${day}-repas1`] ? 1 : 0) + (checked[`${day}-repas2`] ? 1 : 0);
                 return (
                   <div key={day} style={{
@@ -1336,10 +1539,10 @@ export default function App() {
                       </div>
                       <div style={{ display: "flex", gap: 3, marginBottom: 3 }}>
                         {[
-                          { val: tp, max: 130, col: MACRO_COLORS.prot },
-                          { val: tg, max: 160, col: MACRO_COLORS.carbs },
-                          { val: tl, max: 50, col: MACRO_COLORS.fat },
-                          { val: tf, max: 25, col: MACRO_COLORS.fiber },
+                          { val: tp, max: macroTargets.prot, col: MACRO_COLORS.prot },
+                          { val: tg, max: macroTargets.carbs, col: MACRO_COLORS.carbs },
+                          { val: tl, max: macroTargets.fat, col: MACRO_COLORS.fat },
+                          { val: tf, max: macroTargets.fiber, col: MACRO_COLORS.fiber },
                         ].map((m, j) => (
                           <div key={j} style={{ flex: 1, height: 5, borderRadius: 3, background: "#EDE8F0", overflow: "hidden" }}>
                             <div style={{ height: "100%", width: `${Math.min((m.val / m.max) * 100, 100)}%`,
@@ -1373,11 +1576,56 @@ export default function App() {
                 Objectifs Macros
               </h3>
               <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-                <MacroBar value={avgProt} max={130} color={MACRO_COLORS.prot} label="Protéines (cible : 100-130g)" />
-                <MacroBar value={avgCarbs} max={160} color={MACRO_COLORS.carbs} label="Glucides (cible : 110-160g)" />
-                <MacroBar value={avgFat} max={50} color={MACRO_COLORS.fat} label="Lipides (cible : 30-50g)" />
-                <MacroBar value={avgFiber} max={25} color={MACRO_COLORS.fiber} label="Fibres (cible : 25g+)" />
+                <MacroBar value={avgProt} max={macroTargets.prot} color={MACRO_COLORS.prot} label={`Protéines (cible : ${macroTargets.prot}g)`} />
+                <MacroBar value={avgCarbs} max={macroTargets.carbs} color={MACRO_COLORS.carbs} label={`Glucides (cible : ${macroTargets.carbs}g)`} />
+                <MacroBar value={avgFat} max={macroTargets.fat} color={MACRO_COLORS.fat} label={`Lipides (cible : ${macroTargets.fat}g)`} />
+                <MacroBar value={avgFiber} max={macroTargets.fiber} color={MACRO_COLORS.fiber} label={`Fibres (cible : ${macroTargets.fiber}g+)`} />
               </div>
+            </div>
+
+            {/* Macro targets editor */}
+            <div style={{
+              background: t.card, borderRadius: 16, padding: "16px 18px", marginBottom: 14,
+              boxShadow: darkMode ? "none" : "0 1px 3px rgba(30,27,46,0.04)",
+              border: `1px solid ${t.border}`
+            }}>
+              <button onClick={() => setShowTargets(!showTargets)} className="font-body" style={{
+                background: "none", border: "none", cursor: "pointer", width: "100%",
+                display: "flex", justifyContent: "space-between", alignItems: "center", padding: 0,
+              }}>
+                <span style={{ fontSize: 15, fontWeight: 600, color: t.text }}>Personnaliser les objectifs</span>
+                <span style={{ fontSize: 14, color: t.muted, transform: showTargets ? "rotate(180deg)" : "none", transition: "transform 0.2s" }}>▼</span>
+              </button>
+              {showTargets && (
+                <div style={{ marginTop: 14 }}>
+                  <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr 1fr", gap: 8, marginBottom: 12 }}>
+                    {[
+                      { k: "kcal", l: "Calories", c: "#B5436A" },
+                      { k: "prot", l: "Prot (g)", c: MACRO_COLORS.prot },
+                      { k: "carbs", l: "Gluc (g)", c: MACRO_COLORS.carbs },
+                      { k: "fat", l: "Lip (g)", c: MACRO_COLORS.fat },
+                      { k: "fiber", l: "Fibres (g)", c: MACRO_COLORS.fiber },
+                    ].map(m => (
+                      <div key={m.k}>
+                        <div style={{ fontSize: 10, color: m.c, fontWeight: 600, marginBottom: 3, textAlign: "center" }}>{m.l}</div>
+                        <input type="number" value={macroTargets[m.k]}
+                          onChange={e => setMacroTargets(prev => ({ ...prev, [m.k]: Math.max(0, parseInt(e.target.value) || 0) }))}
+                          style={{
+                            width: "100%", padding: "8px", borderRadius: 8, textAlign: "center",
+                            border: `1px solid ${m.c}40`, fontSize: 14, fontFamily: "'Quicksand', sans-serif",
+                            background: t.elevated, color: t.text, outline: "none", boxSizing: "border-box",
+                          }} />
+                      </div>
+                    ))}
+                  </div>
+                  <button onClick={() => setMacroTargets(DEFAULT_TARGETS)} className="font-body" style={{
+                    background: "none", border: `1px solid ${t.border}`, borderRadius: 8,
+                    padding: "6px 12px", fontSize: 11, fontWeight: 600, color: t.muted, cursor: "pointer",
+                  }}>
+                    Réinitialiser par défaut
+                  </button>
+                </div>
+              )}
             </div>
 
             {/* Week history */}
@@ -1394,6 +1642,71 @@ export default function App() {
               onAdd={entry => setWeightLog(prev => [...prev.slice(-29), entry])}
               theme={t}
             />
+
+            {/* Data management */}
+            <div style={{
+              background: t.card, borderRadius: 16, padding: "18px", marginBottom: 14,
+              boxShadow: darkMode ? "none" : "0 1px 3px rgba(30,27,46,0.04)",
+              border: `1px solid ${t.border}`
+            }}>
+              <h3 className="font-display" style={{ fontSize: 15, color: t.text, margin: "0 0 12px", fontWeight: 600 }}>
+                Gestion des données
+              </h3>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+                <button onClick={() => {
+                  const data = JSON.stringify({ customMeals, macroTargets }, null, 2);
+                  const blob = new Blob([data], { type: "application/json" });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement("a");
+                  a.href = url; a.download = "meal-prep-data.json"; a.click();
+                  URL.revokeObjectURL(url);
+                }} className="font-body" style={{
+                  background: "rgba(181,67,106,0.06)", border: "1px solid rgba(181,67,106,0.15)",
+                  borderRadius: 10, padding: "8px 14px", fontSize: 12, fontWeight: 600,
+                  color: t.primary, cursor: "pointer"
+                }}>
+                  Exporter JSON
+                </button>
+                <label className="font-body" style={{
+                  background: "rgba(181,67,106,0.06)", border: "1px solid rgba(181,67,106,0.15)",
+                  borderRadius: 10, padding: "8px 14px", fontSize: 12, fontWeight: 600,
+                  color: t.primary, cursor: "pointer"
+                }}>
+                  Importer JSON
+                  <input type="file" accept=".json" style={{ display: "none" }} onChange={e => {
+                    const file = e.target.files[0];
+                    if (!file) return;
+                    const reader = new FileReader();
+                    reader.onload = (ev) => {
+                      try {
+                        const data = JSON.parse(ev.target.result);
+                        if (data.customMeals) setCustomMeals(data.customMeals);
+                        if (data.macroTargets) setMacroTargets(data.macroTargets);
+                      } catch { /* invalid JSON */ }
+                    };
+                    reader.readAsText(file);
+                    e.target.value = "";
+                  }} />
+                </label>
+                <button onClick={() => {
+                  if (confirm("Réinitialiser tous les repas et objectifs personnalisés ?")) {
+                    setCustomMeals({});
+                    setMacroTargets(DEFAULT_TARGETS);
+                  }
+                }} className="font-body" style={{
+                  background: "none", border: `1px solid ${t.border}`,
+                  borderRadius: 10, padding: "8px 14px", fontSize: 12, fontWeight: 600,
+                  color: t.muted, cursor: "pointer"
+                }}>
+                  Tout réinitialiser
+                </button>
+              </div>
+              {Object.keys(customMeals).length > 0 && (
+                <p className="font-body" style={{ fontSize: 11, color: t.muted, marginTop: 10, marginBottom: 0 }}>
+                  {Object.keys(customMeals).length} repas personnalisé{Object.keys(customMeals).length > 1 ? "s" : ""}
+                </p>
+              )}
+            </div>
           </div>
         )}
 
@@ -1403,7 +1716,7 @@ export default function App() {
             {/* Action buttons */}
             <div style={{ display: "flex", justifyContent: "flex-end", gap: 8, marginBottom: 8 }}>
               <button className="font-body" onClick={() => {
-                const text = SHOPPING.map(s => {
+                const text = shoppingList.map(s => {
                   const items = s.items.filter(i => !shopping[i]).map(i => `  - ${i}`).join("\n");
                   const done = s.items.filter(i => shopping[i]).map(i => `  ✓ ${i}`).join("\n");
                   return `${s.cat}:\n${items}${done ? "\n" + done : ""}`;
@@ -1432,7 +1745,7 @@ export default function App() {
               </button>
             </div>
 
-            {SHOPPING.map(section => (
+            {shoppingList.map(section => (
               <ShoppingSection key={section.cat} {...section}
                 checkedItems={shopping} onToggle={toggleShopping} />
             ))}
@@ -1523,6 +1836,34 @@ export default function App() {
           onClose={() => setOpenRecipe(null)}
         />
       )}
+
+      {/* Meal edit modal */}
+      {editingMeal && (() => {
+        const resolved = getMeal(editingMeal.day, editingMeal.key);
+        return (
+          <MealEditModal
+            meal={resolved.meal}
+            day={editingMeal.day}
+            mealKey={editingMeal.key}
+            isCustom={resolved.custom}
+            onClose={() => setEditingMeal(null)}
+            onSave={(data) => {
+              const ck = `${editingMeal.day}_${editingMeal.key}`;
+              setCustomMeals(prev => ({ ...prev, [ck]: data }));
+              setEditingMeal(null);
+            }}
+            onReset={() => {
+              const ck = `${editingMeal.day}_${editingMeal.key}`;
+              setCustomMeals(prev => {
+                const next = { ...prev };
+                delete next[ck];
+                return next;
+              });
+              setEditingMeal(null);
+            }}
+          />
+        );
+      })()}
     </div>
   );
 }
