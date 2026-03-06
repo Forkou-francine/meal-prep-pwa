@@ -1,3 +1,43 @@
+:root {
+  /* Primary accent - sophisticated rose */
+  --color-primary: #B5436A;
+  --color-primary-light: #D4749E;
+  --color-secondary: #8B6FA0;
+
+  /* Backgrounds */
+  --bg-app: #FFFFFF;
+  --bg-card: #FFFFFF;
+  --bg-elevated: #FAFAFA;
+  --bg-muted: #F8F5FA;
+
+  /* Text */
+  --text-primary: #1E1B2E;
+  --text-secondary: #5C5470;
+  --text-muted: #8E8498;
+
+  /* Borders & Shadows */
+  --border-light: #EDE8F0;
+  --border-default: #DDD6E1;
+
+  /* Tab bar */
+  --tab-bar-height: 64px;
+}
+
+[data-theme="dark"] {
+  --color-primary: #D4749E;
+  --color-primary-light: #D4749E;
+  --color-secondary: #B09AC0;
+  --bg-app: #141218;
+  --bg-card: #1E1B24;
+  --bg-muted: #252230;
+  --bg-elevated: #2A2735;
+  --text-primary: #EDE8F0;
+  --text-secondary: #B0A8B8;
+  --text-muted: #7A7286;
+  --border-light: #2E2A38;
+  --border-default: #3A3548;
+}
+
 * {
   box-sizing: border-box;
   -webkit-tap-highlight-color: transparent;
@@ -9,12 +49,12 @@ html, body {
   padding: 0;
   overscroll-behavior: none;
   -webkit-overflow-scrolling: touch;
-  background: #fefbf6;
+  background: var(--bg-app);
 }
 
 body {
   font-family: 'Quicksand', -apple-system, BlinkMacSystemFont, sans-serif;
-  color: #3d3040;
+  color: var(--text-primary);
   padding-top: env(safe-area-inset-top);
   padding-bottom: env(safe-area-inset-bottom);
   padding-left: env(safe-area-inset-left);
@@ -65,7 +105,7 @@ body {
 }
 
 .progress-shimmer {
-  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.4), transparent);
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.5), transparent);
   background-size: 200% 100%;
   animation: shimmer 2s infinite;
 }
@@ -92,11 +132,12 @@ body {
 }
 
 .tab-btn {
-  transition: all 0.25s ease;
+  transition: all 0.2s ease;
 }
 
 .tab-btn:active {
-  transform: scale(0.96);
+  transform: scale(0.92);
+  opacity: 0.7;
 }
 
 /* Scrollbar */
@@ -105,12 +146,56 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #e8a0bf;
+  background: var(--color-primary-light);
   border-radius: 2px;
 }
 
 ::-webkit-scrollbar-track {
   background: transparent;
+}
+
+/* Tab view transitions */
+@keyframes slideInRight {
+  from { opacity: 0; transform: translateX(30px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes slideInLeft {
+  from { opacity: 0; transform: translateX(-30px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+.view-slide-right {
+  animation: slideInRight 0.28s cubic-bezier(.4,0,.2,1) forwards;
+}
+
+.view-slide-left {
+  animation: slideInLeft 0.28s cubic-bezier(.4,0,.2,1) forwards;
+}
+
+/* Confetti */
+@keyframes confettiBurst {
+  0% { opacity: 1; transform: translateY(0) translateX(0) rotate(0deg) scale(1); }
+  100% { opacity: 0; transform: translateY(calc(var(--speed) * -1)) translateX(var(--tx)) rotate(720deg) scale(0.3); }
+}
+
+/* Recipe modal */
+@keyframes slideUp {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+
+@keyframes overlayFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.recipe-overlay {
+  animation: overlayFadeIn 0.25s ease forwards;
+}
+
+.recipe-modal {
+  animation: slideUp 0.35s cubic-bezier(.4,0,.2,1) forwards;
 }
 
 /* Prevent bounce on iOS */
@@ -121,7 +206,7 @@ body {
 
 /* Selection */
 ::selection {
-  background: #e8a0bf44;
+  background: rgba(181, 67, 106, 0.15);
 }
 
 /* Inputs */
